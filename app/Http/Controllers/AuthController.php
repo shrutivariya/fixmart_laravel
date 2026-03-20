@@ -17,20 +17,12 @@ class AuthController extends Controller
     public function register(Request $request)
     {
         try {
-                $roleMap = [
-                    'user' => 1,
-                    'provider' => 2,
-                ];
-
-                if (isset($request->role) && isset($roleMap[$request->role])) {
-                    $request->merge(['role' => $roleMap[$request->role]]);
-                }
                 $request->validate([
                     'name'     => 'required|string|max:255',
                     'email'    => 'required|email|unique:users',
                     'phone'    => 'required|string|unique:users',
                     'password' => 'required|string|min:8',
-                    'role'     => 'required|in:1,2', // 1=user, 2=provider
+                    'role'     => 'required',
                 ]);
                 $user = User::create([
                     'name'     => $request->name,
@@ -72,21 +64,12 @@ class AuthController extends Controller
             }
 
             $user = $guard->user();
-
-            // Optional: check role passed from frontend
-            if ($request->has('role')) {
-                $expectedRole = $request->role;
-                
-                // Map numeric role to string for comparison
-                $roleMap = [1 => 'user', 2 => 'provider'];
-                $actualRole = $roleMap[$user->role] ?? null;
-
-                if ($expectedRole !== $actualRole) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Role mismatch. You cannot login as ' . $expectedRole,
-                    ], 403);
-                }
+            // Check role mismatch
+            if ($request->filled('role') && $request->role !== $user->role) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Role mismatch. You cannot login as ' . $request->role
+                ], 403);
             }
 
             return response()->json([
@@ -152,6 +135,18 @@ class AuthController extends Controller
              return response()->json([
                 'success' => false,
                 'message' => 'Token refresh failed',
+                'error'   => $e->getMessage()
+            ], 500);
+        }
+    }
+    public function me()
+    {
+        try{
+            return response()->json(auth('api')->user());
+        }catch(\Exception $e){
+            return response()->json([
+                'success' => false,
+                'message' => 'Could not fetch user details',
                 'error'   => $e->getMessage()
             ], 500);
         }
